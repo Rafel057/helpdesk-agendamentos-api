@@ -3,64 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HelpDesk &amp; Agendamentos — Central de Chamados de TI</title>
-  <meta name="description" content="Sistema de Chamados de TI com cálculo automático de SLA, validação anti-conflito de agenda técnica e painel web interativo." />
+  <title>HelpDesk TI — HelpDesk &amp; Agendamentos</title>
+  <meta name="description" content="Central de chamados de TI com cálculo automático de SLA, agenda técnica com bloqueio de conflitos e API REST em Python + SQLite." />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">HD</div>
-        <div>
-          <h1>HelpDesk &amp; Agendamentos</h1>
-          <p class="subtitle">Central de Chamados de TI • SLA Automático &amp; Agenda Anti-Conflito</p>
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">HD</span>
+            <h1>HelpDesk TI</h1>
+          </div>
+          <div id="mode-badge" class="mode-badge mode-loading" title="Detectando conexão com o backend">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="mode-badge-text">Conectando...</span>
+          </div>
         </div>
-      </div>
 
-      <div class="topbar-actions">
-        <div id="mode-badge" class="mode-badge mode-loading" title="Detectando conexão com a API Python">
-          <span class="status-dot"></span>
-          <span id="mode-badge-text">Verificando API...</span>
+        <div class="topbar-actions">
+          <button id="btn-reset-demo" class="btn btn-ghost btn-sm hidden" type="button" title="Restaurar dados iniciais do ambiente local">
+            Resetar demo
+          </button>
+          <button id="btn-open-api" class="btn btn-secondary btn-sm" type="button">
+            API / Swagger
+          </button>
+          <button id="btn-new-ticket" class="btn btn-primary btn-sm" type="button">
+            Novo chamado
+          </button>
         </div>
-        <button id="btn-reset-demo" class="btn btn-ghost btn-sm hidden" type="button" title="Restaurar dados iniciais do Modo Demo">
-          Resetar Demo
-        </button>
-        <button id="btn-open-api" class="btn btn-secondary" type="button">
-          API / Swagger
-        </button>
-        <button id="btn-new-ticket" class="btn btn-primary" type="button">
-          + Novo Chamado
-        </button>
       </div>
     </header>
 
     <main class="container">
-      <section class="kpi-grid" aria-label="Indicadores Operacionais">
+      <section class="kpi-grid" aria-label="Indicadores operacionais">
         <article class="kpi-card">
-          <span class="kpi-label">Total de Chamados</span>
+          <span class="kpi-label">Total de chamados</span>
           <strong class="kpi-value" id="kpi-total">0</strong>
-          <span class="kpi-sub" id="kpi-total-sub">Base consolidada</span>
+          <span class="kpi-sub" id="kpi-total-sub">0 concluídos</span>
         </article>
         <article class="kpi-card">
-          <span class="kpi-label">Chamados Ativos</span>
-          <strong class="kpi-value accent-sky" id="kpi-ativos">0</strong>
-          <span class="kpi-sub" id="kpi-ativos-sub">Em fila ou atendimento</span>
+          <span class="kpi-label">Fila ativa</span>
+          <strong class="kpi-value" id="kpi-ativos">0</strong>
+          <span class="kpi-sub" id="kpi-ativos-sub">Abertos ou em atendimento</span>
         </article>
         <article class="kpi-card">
           <span class="kpi-label">Cumprimento de SLA</span>
-          <strong class="kpi-value accent-emerald" id="kpi-sla-rate">100%</strong>
-          <span class="kpi-sub">Meta operacional ≥ 90%</span>
+          <strong class="kpi-value kpi-value-ok" id="kpi-sla-rate">100%</strong>
+          <span class="kpi-sub">Meta operacional: 90%</span>
         </article>
         <article class="kpi-card">
-          <span class="kpi-label">SLA Vencido / Atenção</span>
-          <strong class="kpi-value accent-rose" id="kpi-sla-alert">0</strong>
-          <span class="kpi-sub" id="kpi-sla-alert-sub">0 vencidos • 0 em atenção</span>
+          <span class="kpi-label">SLA em risco</span>
+          <strong class="kpi-value" id="kpi-sla-alert">0</strong>
+          <span class="kpi-sub" id="kpi-sla-alert-sub">0 vencidos · 0 em atenção</span>
         </article>
         <article class="kpi-card">
-          <span class="kpi-label">Visitas Agendadas</span>
-          <strong class="kpi-value accent-indigo" id="kpi-agendados">0</strong>
-          <span class="kpi-sub">Validação anti-conflito ativa</span>
+          <span class="kpi-label">Visitas agendadas</span>
+          <strong class="kpi-value" id="kpi-agendados">0</strong>
+          <span class="kpi-sub">Atendimentos ativos na agenda</span>
         </article>
       </section>
 
@@ -69,10 +70,10 @@
           Chamados <span class="tab-count" id="tab-count-chamados">0</span>
         </button>
         <button class="tab-btn" data-tab="agenda" type="button">
-          Agenda Técnica <span class="tab-count" id="tab-count-agenda">0</span>
+          Agenda técnica <span class="tab-count" id="tab-count-agenda">0</span>
         </button>
         <button class="tab-btn" data-tab="metricas" type="button">
-          SLA &amp; Carga por Técnico
+          SLA e carga técnica
         </button>
       </nav>
 
@@ -104,10 +105,10 @@
             <label for="filter-prioridade" class="sr-only">Filtrar por prioridade</label>
             <select id="filter-prioridade">
               <option value="">Todas as prioridades</option>
-              <option value="Crítica">Crítica (SLA 2h)</option>
-              <option value="Alta">Alta (SLA 4h)</option>
-              <option value="Média">Média (SLA 12h)</option>
-              <option value="Baixa">Baixa (SLA 24h)</option>
+              <option value="Crítica">Crítica (2h)</option>
+              <option value="Alta">Alta (4h)</option>
+              <option value="Média">Média (12h)</option>
+              <option value="Baixa">Baixa (24h)</option>
             </select>
           </div>
 
@@ -137,7 +138,7 @@
                   <th>Prioridade</th>
                   <th>Status</th>
                   <th>Prazo SLA</th>
-                  <th>Técnico &amp; Agenda</th>
+                  <th>Técnico e agenda</th>
                   <th class="col-actions">Ações</th>
                 </tr>
               </thead>
@@ -155,13 +156,13 @@
       <section id="tab-agenda" class="tab-panel">
         <div class="section-header">
           <div>
-            <h2>Agenda de Atendimentos Técnicos</h2>
+            <h2>Agenda de atendimentos técnicos</h2>
             <p class="muted">
-              Horários ativos organizados cronologicamente. O sistema impede sobreposição de agenda para o mesmo técnico (HTTP 409).
+              Visitas técnicas ativas em ordem cronológica. Sobreposições de horário para o mesmo técnico são bloqueadas (HTTP 409).
             </p>
           </div>
           <button id="btn-new-appointment" class="btn btn-primary btn-sm" type="button">
-            + Agendar Atendimento
+            Agendar visita
           </button>
         </div>
         <div id="agenda-container" class="agenda-grid"></div>
@@ -171,45 +172,45 @@
       <section id="tab-metricas" class="tab-panel">
         <div class="metrics-layout">
           <article class="panel-card">
-            <h3>Regras de SLA por Prioridade</h3>
-            <p class="muted">Prazo máximo calculado automaticamente na abertura ou alteração de prioridade do chamado.</p>
+            <h3>Regras de SLA por prioridade</h3>
+            <p class="muted">Prazo calculado automaticamente na abertura e recalculado ao alterar a prioridade.</p>
             <div class="sla-rules-list">
               <div class="sla-rule-item">
                 <span class="badge badge-priority-critica">Crítica</span>
-                <span class="sla-rule-desc">Indisponibilidade total ou incidente crítico</span>
-                <strong>2 horas</strong>
+                <span class="sla-rule-desc">Indisponibilidade total ou incidente crítico de produção</span>
+                <strong class="sla-rule-hours">2 horas</strong>
               </div>
               <div class="sla-rule-item">
                 <span class="badge badge-priority-alta">Alta</span>
-                <span class="sla-rule-desc">Impacto severo em equipe ou estação crítica</span>
-                <strong>4 horas</strong>
+                <span class="sla-rule-desc">Impacto severo em equipe ou estação prioritária</span>
+                <strong class="sla-rule-hours">4 horas</strong>
               </div>
               <div class="sla-rule-item">
                 <span class="badge badge-priority-media">Média</span>
                 <span class="sla-rule-desc">Solicitação operacional com contorno disponível</span>
-                <strong>12 horas</strong>
+                <strong class="sla-rule-hours">12 horas</strong>
               </div>
               <div class="sla-rule-item">
                 <span class="badge badge-priority-baixa">Baixa</span>
-                <span class="sla-rule-desc">Melhoria, instalação planejada ou dúvida</span>
-                <strong>24 horas</strong>
+                <span class="sla-rule-desc">Instalação planejada, melhoria ou dúvida técnica</span>
+                <strong class="sla-rule-hours">24 horas</strong>
               </div>
             </div>
           </article>
 
           <article class="panel-card">
-            <h3>Carga por Técnico</h3>
-            <p class="muted">Distribuição de chamados ativos, visitas agendadas e atendimentos concluídos.</p>
+            <h3>Carga por técnico</h3>
+            <p class="muted">Chamados ativos, visitas agendadas e atendimentos concluídos por responsável.</p>
             <div id="tech-workload-list" class="workload-list"></div>
           </article>
 
           <article class="panel-card">
-            <h3>Distribuição por Status</h3>
+            <h3>Distribuição por status</h3>
             <div id="status-breakdown" class="breakdown-list"></div>
           </article>
 
           <article class="panel-card">
-            <h3>Distribuição por Prioridade</h3>
+            <h3>Distribuição por prioridade</h3>
             <div id="priority-breakdown" class="breakdown-list"></div>
           </article>
         </div>
@@ -217,8 +218,10 @@
     </main>
 
     <footer class="footer">
-      <span>HelpDesk &amp; Agendamentos API • Python Standard Library + SQLite + Painel Web</span>
-      <span>SLA Automático • Proteção Anti-Conflito (HTTP 409) • OpenAPI 3.0</span>
+      <div class="footer-inner">
+        <span>HelpDesk &amp; Agendamentos · Python stdlib + SQLite</span>
+        <span>SLA automático · Anti-conflito HTTP 409 · OpenAPI 3.0</span>
+      </div>
     </footer>
   </div>
 
@@ -227,10 +230,10 @@
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h2 id="modal-title">Novo Chamado</h2>
-          <p id="modal-subtitle" class="muted">Preencha os dados do atendimento e opcionalmente reserve um horário técnico.</p>
+          <h2 id="modal-title">Novo chamado</h2>
+          <p id="modal-subtitle" class="muted">Informe os detalhes do incidente e, se necessário, reserve um horário na agenda técnica.</p>
         </div>
-        <button class="icon-btn" id="btn-close-ticket-modal" type="button" aria-label="Fechar modal">&times;</button>
+        <button class="icon-btn" id="btn-close-ticket-modal" type="button" aria-label="Fechar janela">&times;</button>
       </div>
 
       <form id="ticket-form" class="modal-body" novalidate>
@@ -267,7 +270,10 @@
           </div>
 
           <div class="form-field">
-            <label for="field-prioridade">Prioridade <span id="sla-preview-tag" class="inline-tag">SLA: 12h</span></label>
+            <label for="field-prioridade">
+              <span>Prioridade</span>
+              <span id="sla-preview-tag" class="inline-tag">SLA: 12h</span>
+            </label>
             <select id="field-prioridade" name="prioridade">
               <option value="Crítica">Crítica (2 horas)</option>
               <option value="Alta">Alta (4 horas)</option>
@@ -318,14 +324,14 @@
           <div id="tech-slots-hint" class="slots-hint span-2 hidden"></div>
 
           <div class="form-field span-2">
-            <label for="field-descricao">Descrição detalhada</label>
-            <textarea id="field-descricao" name="descricao" rows="3" placeholder="Detalhes do incidente, impacto, estação de trabalho ou observações da visita técnica..."></textarea>
+            <label for="field-descricao">Descrição técnica</label>
+            <textarea id="field-descricao" name="descricao" rows="3" placeholder="Detalhes do incidente, impacto, estação de trabalho ou observações para o atendimento..."></textarea>
           </div>
         </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="btn-cancel-ticket">Cancelar</button>
-          <button type="submit" class="btn btn-primary" id="btn-save-ticket">Salvar Chamado</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-ticket">Salvar chamado</button>
         </div>
       </form>
     </div>
@@ -336,31 +342,31 @@
     <div class="modal-card modal-lg">
       <div class="modal-header">
         <div>
-          <h2 id="api-modal-title">Documentação da API REST &amp; Swagger</h2>
-          <p class="muted" id="api-modal-mode-desc">Endpoints REST disponíveis no servidor Python + SQLite.</p>
+          <h2 id="api-modal-title">API REST e Swagger</h2>
+          <p class="muted" id="api-modal-mode-desc">Referência de endpoints servidos pelo backend Python + SQLite.</p>
         </div>
-        <button class="icon-btn" id="btn-close-api-modal" type="button" aria-label="Fechar modal">&times;</button>
+        <button class="icon-btn" id="btn-close-api-modal" type="button" aria-label="Fechar janela">&times;</button>
       </div>
 
       <div class="modal-body api-doc-body">
         <div id="api-live-banner" class="alert-box alert-info"></div>
 
         <div class="api-endpoints-list">
-          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/health</code><span>Saúde do serviço e regras de SLA</span></div>
+          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/health</code><span>Status do serviço e regras de SLA</span></div>
           <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/tickets</code><span>Lista chamados com filtros (status, prioridade, tecnico, q)</span></div>
-          <div class="endpoint-row"><span class="http-method post">POST</span><code>/api/tickets</code><span>Cria chamado com SLA automático e anti-conflito (409)</span></div>
-          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/tickets/{id}</code><span>Consulta detalhes de um chamado específico</span></div>
+          <div class="endpoint-row"><span class="http-method post">POST</span><code>/api/tickets</code><span>Cria chamado com SLA automático e validação anti-conflito (409)</span></div>
+          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/tickets/{id}</code><span>Consulta detalhes de um chamado por ID</span></div>
           <div class="endpoint-row"><span class="http-method put">PUT/PATCH</span><code>/api/tickets/{id}</code><span>Atualiza chamado e revalida conflitos de agenda</span></div>
-          <div class="endpoint-row"><span class="http-method patch">PATCH</span><code>/api/tickets/{id}/status</code><span>Executa transição de status validada (422 se inválida)</span></div>
-          <div class="endpoint-row"><span class="http-method delete">DELETE</span><code>/api/tickets/{id}</code><span>Remove chamado do banco SQLite</span></div>
-          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/agendamentos</code><span>Lista visitas técnicas ordenadas por data/hora</span></div>
-          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/metrics</code><span>Indicadores de SLA, status, prioridades e carga técnica</span></div>
+          <div class="endpoint-row"><span class="http-method patch">PATCH</span><code>/api/tickets/{id}/status</code><span>Altera status respeitando transições permitidas (422)</span></div>
+          <div class="endpoint-row"><span class="http-method delete">DELETE</span><code>/api/tickets/{id}</code><span>Remove chamado da base SQLite</span></div>
+          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/agendamentos</code><span>Lista visitas técnicas ordenadas por data e hora</span></div>
+          <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/metrics</code><span>Indicadores de SLA, status, prioridades e carga por técnico</span></div>
           <div class="endpoint-row"><span class="http-method get">GET</span><code>/api/openapi.json</code><span>Especificação OpenAPI 3.0.3 (Swagger UI em /docs)</span></div>
         </div>
 
         <div class="curl-block">
           <div class="curl-header">
-            <strong>Exemplo rápido — Criar chamado agendado (cURL)</strong>
+            <strong>Exemplo cURL — Criar chamado agendado</strong>
             <button id="btn-copy-curl" class="btn btn-ghost btn-sm" type="button">Copiar cURL</button>
           </div>
           <pre id="curl-example"><code>curl -X POST http://127.0.0.1:8000/api/tickets \
@@ -378,10 +384,10 @@
         </div>
 
         <div class="modal-footer">
-          <a id="link-openapi" href="/api/openapi.json" target="_blank" rel="noopener" class="btn btn-secondary">
+          <a id="link-openapi" href="/api/openapi.json" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
             Abrir OpenAPI JSON
           </a>
-          <a id="link-swagger" href="/docs" target="_blank" rel="noopener" class="btn btn-primary">
+          <a id="link-swagger" href="/docs" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
             Abrir Swagger UI (/docs)
           </a>
         </div>

@@ -761,13 +761,13 @@
     badge.classList.remove("mode-loading", "mode-live", "mode-demo");
     if (state.mode === "live") {
       badge.classList.add("mode-live");
-      text.textContent = "API Python + SQLite (Ao Vivo)";
+      text.textContent = "API Python";
       badge.title = "Conectado ao backend REST em Python + SQLite";
       resetBtn.classList.add("hidden");
     } else {
       badge.classList.add("mode-demo");
-      text.textContent = "Modo Demo Local (localStorage)";
-      badge.title = "Hospedagem estática detectada: todas as regras de SLA e anti-conflito estão ativas localmente";
+      text.textContent = "Demo Local";
+      badge.title = "Ambiente estático com persistência em localStorage e regras de SLA/anti-conflito locais";
       resetBtn.classList.remove("hidden");
     }
   }
@@ -777,13 +777,18 @@
     document.getElementById("kpi-total").textContent = String(metrics.total_chamados);
     document.getElementById("kpi-ativos").textContent = String(metrics.chamados_ativos);
     document.getElementById("kpi-sla-rate").textContent = `${metrics.taxa_cumprimento_sla}%`;
-    document.getElementById("kpi-sla-alert").textContent = String(metrics.sla_vencidos + metrics.sla_em_atencao);
+
+    const alertCount = metrics.sla_vencidos + metrics.sla_em_atencao;
+    const alertEl = document.getElementById("kpi-sla-alert");
+    alertEl.textContent = String(alertCount);
+    alertEl.classList.toggle("kpi-value-alert", alertCount > 0);
+
     document.getElementById("kpi-sla-alert-sub").textContent =
-      `${metrics.sla_vencidos} vencidos • ${metrics.sla_em_atencao} em atenção`;
+      `${metrics.sla_vencidos} vencidos · ${metrics.sla_em_atencao} em atenção`;
     document.getElementById("kpi-agendados").textContent = String(metrics.agendamentos_ativos);
 
     const concluidos = (metrics.por_status && metrics.por_status["Concluído"]) || 0;
-    document.getElementById("kpi-total-sub").textContent = `${concluidos} concluídos no histórico`;
+    document.getElementById("kpi-total-sub").textContent = `${concluidos} concluídos`;
   }
 
   function populateTechnicianFilter(metrics) {
@@ -829,10 +834,10 @@
             ? "SLA suspenso"
             : t.status === "Concluído"
               ? `Resolvido: ${formatDateTimeBR(t.resolvido_em)}`
-              : `${formatMinutesHuman(t.sla_restante_minutos)} • Limite ${formatDateTimeBR(t.sla_limite)}`;
+              : `${formatMinutesHuman(t.sla_restante_minutos)} · Limite ${formatDateTimeBR(t.sla_limite)}`;
 
         const scheduleBlock = t.agendado_para
-          ? `<div class="schedule-time">📅 ${formatDateTimeBR(t.agendado_para)} – ${formatTimeBR(t.agendamento_fim)} (${t.duracao_minutos}min)</div>`
+          ? `<div class="schedule-time">${formatDateTimeBR(t.agendado_para)} – ${formatTimeBR(t.agendamento_fim)} (${t.duracao_minutos} min)</div>`
           : `<div class="schedule-none">Sem visita agendada</div>`;
 
         return `
@@ -843,7 +848,7 @@
                 <span class="ticket-cat">${escapeHtml(t.categoria)}</span>
               </div>
               <div class="ticket-title">${escapeHtml(t.titulo)}</div>
-              <div class="ticket-meta">${escapeHtml(t.solicitante)} • ${escapeHtml(t.setor)}</div>
+              <div class="ticket-meta">${escapeHtml(t.solicitante)} · ${escapeHtml(t.setor)}</div>
             </td>
             <td>
               <span class="badge badge-priority-${prioritySlug(t.prioridade)}">${escapeHtml(t.prioridade)}</span>
@@ -882,7 +887,7 @@
     if (state.appointments.length === 0) {
       container.innerHTML = `
         <div class="panel-card empty-state">
-          Nenhum atendimento agendado no momento. Clique em <strong>+ Agendar Atendimento</strong> para reservar um horário técnico.
+          Nenhum atendimento agendado no momento. Use <strong>Agendar visita</strong> para reservar um horário técnico.
         </div>`;
       return;
     }
@@ -913,7 +918,7 @@
               <strong>Técnico:</strong> ${escapeHtml(t.tecnico)}<br />
               <strong>Solicitante:</strong> ${escapeHtml(t.solicitante)} (${escapeHtml(t.setor)})
             </div>
-            <div class="row-actions" style="margin-top:auto;">
+            <div class="row-actions agenda-card-footer">
               <button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="${t.id}">Reagendar / Editar</button>
             </div>
           </article>`
@@ -944,7 +949,7 @@
           <div class="bar-row">
             <div class="bar-header">
               <strong>${escapeHtml(name)}</strong>
-              <span class="muted">${stats.ativos} ativos • ${stats.agendados} agendados • ${stats.concluidos} concluídos</span>
+              <span class="muted">${stats.ativos} ativos · ${stats.agendados} agendados · ${stats.concluidos} concluídos</span>
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
           </div>`;
@@ -1005,12 +1010,12 @@
     );
 
     if (busy.length === 0) {
-      hintBox.innerHTML = `<strong>Agenda de ${escapeHtml(tech)}:</strong> nenhum horário ocupado no momento.`;
+      hintBox.innerHTML = `<strong>Agenda de ${escapeHtml(tech)}:</strong> nenhum horário ocupado.`;
     } else {
       const list = busy
         .map((b) => `${formatDateTimeBR(b.agendado_para)}–${formatTimeBR(b.agendamento_fim)} (${escapeHtml(b.codigo)})`)
-        .join(" • ");
-      hintBox.innerHTML = `<strong>Horários já ocupados de ${escapeHtml(tech)}:</strong> ${list}`;
+        .join(" · ");
+      hintBox.innerHTML = `<strong>Horários ocupados de ${escapeHtml(tech)}:</strong> ${list}`;
     }
     hintBox.classList.remove("hidden");
   }
@@ -1032,10 +1037,10 @@
 
     const isEdit = Boolean(ticket);
     document.getElementById("modal-title").textContent = isEdit
-      ? `Editar Chamado ${ticket.codigo}`
+      ? `Editar chamado ${ticket.codigo}`
       : prefillAppointment
-        ? "Novo Atendimento Agendado"
-        : "Novo Chamado de TI";
+        ? "Agendar visita técnica"
+        : "Novo chamado";
 
     document.getElementById("field-id").value = isEdit ? String(ticket.id) : "";
     document.getElementById("field-titulo").value = isEdit ? ticket.titulo : "";
@@ -1085,12 +1090,12 @@
 
     if (state.mode === "live") {
       banner.innerHTML =
-        "<strong>Servidor Python + SQLite ativo!</strong> Você pode testar todos os endpoints interativamente pelo Swagger UI (<code>/docs</code>) ou inspecionar o contrato OpenAPI em <code>/api/openapi.json</code>.";
+        "<strong>Backend Python + SQLite conectado.</strong> Os endpoints abaixo podem ser testados no Swagger UI (<code>/docs</code>) ou inspecionados via <code>/api/openapi.json</code>.";
       linkSwagger.classList.remove("disabled-link");
       linkOpenApi.classList.remove("disabled-link");
     } else {
       banner.innerHTML =
-        "<strong>Modo Demo Estático (GitHub Pages):</strong> O backend Python não está ativo nesta página estática, portanto o painel usa <code>localStorage</code> com as mesmas regras de SLA e bloqueio anti-conflito (409). Para ativar o Swagger UI e o SQLite real localmente, execute <code>python app.py</code> e acesse <code>http://127.0.0.1:8000/docs</code>.";
+        "<strong>Ambiente estático (Demo Local):</strong> sem servidor Python ativo, o painel opera sobre <code>localStorage</code> mantendo as mesmas regras de SLA e bloqueio anti-conflito (HTTP 409). Para usar o banco SQLite e o Swagger UI localmente, execute <code>python app.py</code> e acesse <code>http://127.0.0.1:8000/docs</code>.";
       linkSwagger.classList.add("disabled-link");
       linkOpenApi.classList.add("disabled-link");
     }
@@ -1185,7 +1190,7 @@
     document.getElementById("btn-reset-demo").addEventListener("click", () => {
       if (state.mode !== "demo") return;
       DemoStore.reset();
-      showToast("Base de demonstração restaurada para os chamados iniciais.", "info");
+      showToast("Base de demonstração restaurada.", "info");
       refreshAll();
     });
 
@@ -1232,10 +1237,10 @@
       try {
         if (state.editingTicket) {
           const updated = await Service.updateTicket(state.editingTicket.id, payload);
-          showToast(`Chamado ${updated.codigo} atualizado com sucesso.`, "success");
+          showToast(`Chamado ${updated.codigo} atualizado.`, "success");
         } else {
           const created = await Service.createTicket(payload);
-          showToast(`Chamado ${created.codigo} criado com SLA de ${created.sla_horas}h.`, "success");
+          showToast(`Chamado ${created.codigo} aberto (SLA: ${created.sla_horas}h).`, "success");
         }
         closeTicketModal();
         await refreshAll();
@@ -1252,7 +1257,7 @@
       const newStatus = target.value;
       try {
         const updated = await Service.transitionStatus(id, newStatus);
-        showToast(`${updated.codigo} movido para "${updated.status}".`, "success");
+        showToast(`${updated.codigo} atualizado para "${updated.status}".`, "success");
         await refreshAll();
       } catch (err) {
         showToast(err.message, "error");
@@ -1272,7 +1277,7 @@
       if (action === "edit" && ticket) {
         openTicketModal(ticket, false);
       } else if (action === "delete" && ticket) {
-        if (!window.confirm(`Deseja realmente excluir o chamado ${ticket.codigo} (${ticket.titulo})?`)) {
+        if (!window.confirm(`Excluir o chamado ${ticket.codigo} (${ticket.titulo})?`)) {
           return;
         }
         Service.deleteTicket(id)
@@ -1293,7 +1298,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard
           .writeText(text)
-          .then(() => showToast("Comando cURL copiado para a área de transferência.", "success"))
+          .then(() => showToast("Comando cURL copiado.", "success"))
           .catch(() => showToast("Não foi possível copiar automaticamente.", "error"));
       }
     });

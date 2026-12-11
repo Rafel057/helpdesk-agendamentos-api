@@ -1,114 +1,111 @@
 # HelpDesk & Agendamentos API
 
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Zero Dependencies](https://img.shields.io/badge/Dependências-Zero%20(Stdlib)-10B981?style=for-the-badge)
-![SQLite](https://img.shields.io/badge/Banco-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0%20%2F%20Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
-![GitHub Pages](https://img.shields.io/badge/Demo%20Online-GitHub%20Pages-222222?style=for-the-badge&logo=github)
+API REST e painel web para gestão de chamados de TI com cálculo automático de SLA, máquina de estados para transições de status e validação anti-conflito de agendamentos técnicos (HTTP 409).
 
-**Sistema de Chamados de TI com cálculo automático de SLA, validação anti-conflito de agendamentos técnicos (HTTP 409), documentação Swagger UI e Painel Web interativo.**
+Demo publicada no GitHub Pages: https://rafel057.github.io/helpdesk-agendamentos-api/
 
-🔗 **Demo Interativa Online (GitHub Pages):** https://rafel057.github.io/helpdesk-agendamentos-api/
+## Arquitetura e requisitos
 
----
+O backend foi implementado apenas com a biblioteca padrão do Python 3.10+ (`http.server`, `sqlite3`, `json`, `urllib`, `datetime`, `unittest`), sem dependências externas. O mesmo servidor expõe a API REST, a especificação OpenAPI 3.0.3 (`/api/openapi.json`), o Swagger UI (`/docs`) e os arquivos estáticos do painel web (`docs/`).
 
-## Visão Geral
+Quando o painel é aberto em hospedagem estática (como o GitHub Pages), o frontend detecta automaticamente a indisponibilidade de `/api/tickets` e alterna para o modo **Demo Local** usando `localStorage`, mantendo as mesmas regras de SLA, transições de status e detecção de conflitos de agenda.
 
-O **HelpDesk & Agendamentos API** foi projetado com arquitetura limpa usando **exclusivamente a biblioteca padrão do Python** (`http.server`, `sqlite3`, `json`, `urllib`, `datetime`, `unittest`). Isso garante execução imediata em qualquer máquina com Python 3.10+ sem necessidade de instalar pacotes externos.
+## Regras de negócio
 
-### Principais Funcionalidades
+### Cálculo de SLA por prioridade
 
-- **CRUD Completo de Chamados** com persistência em SQLite, código sequencial (`HD-0001`), busca textual e múltiplos filtros.
-- **Cálculo Automático de SLA por Prioridade**:
-  | Prioridade | Prazo SLA |
-  | :--- | :--- |
-  | **Crítica** | `2 horas` |
-  | **Alta** | `4 horas` |
-  | **Média** | `12 horas` |
-  | **Baixa** | `24 horas` |
-  - Recálculo automático ao alterar prioridade e classificação dinâmica em tempo real (`No Prazo`, `Em Atenção`, `Vencido`, `Concluído no Prazo`, `Concluído em Atraso`, `Cancelado`).
-- **Validação Anti-Conflito de Agenda (HTTP 409 Conflict)**:
-  - Impede que um mesmo técnico tenha dois atendimentos ativos sobrepostos no intervalo `[início, fim)`.
-  - Permite atendimentos consecutivos (ex.: `10:00–11:00` e `11:00–12:00`), atendimentos simultâneos com técnicos diferentes e reutilização de horários de chamados concluídos ou cancelados.
-- **Máquina de Estados de Status (HTTP 422)**:
-  - Controla transições válidas entre `Aberto`, `Em Andamento`, `Aguardando Cliente`, `Concluído` e `Cancelado`, registrando automaticamente `resolvido_em`.
-- **Painel Web Híbrido (Ao Vivo + Modo Demo Local)**:
-  - Quando executado localmente com `python app.py`, conecta-se diretamente à API REST Python + SQLite.
-  - Quando hospedado estaticamente no GitHub Pages (`docs/`), detecta automaticamente a ausência da API e ativa o **Modo Demo Local (`localStorage`)** com os mesmos cálculos de SLA, bloqueio anti-conflito e KPIs.
-- **Documentação Interativa OpenAPI 3.0 / Swagger UI** servida em `/docs` e `/api/openapi.json`.
+O prazo (`sla_limite`) é calculado na abertura do chamado e recalculado caso a prioridade seja alterada.
 
----
+| Prioridade | Prazo SLA |
+| :--- | :--- |
+| Crítica | 2 horas |
+| Alta | 4 horas |
+| Média | 12 horas |
+| Baixa | 24 horas |
 
-## Estrutura do Projeto
+Classificações retornadas em `sla_status`: `No Prazo`, `Em Atenção` (últimos 25% do prazo, mínimo de 30 minutos), `Vencido`, `Concluído no Prazo`, `Concluído em Atraso` e `Cancelado`.
+
+### Agenda técnica e bloqueio de conflitos (HTTP 409)
+
+- Um chamado com `agendado_para` exige um `tecnico` atribuído (caso contrário retorna `400 Bad Request`).
+- O sistema bloqueia sobreposição no intervalo `[início, fim)` para o mesmo técnico em chamados ativos, retornando `409 Conflict` com os dados do atendimento conflitante.
+- Atendimentos consecutivos (ex.: `10:00–11:00` e `11:00–12:00`), paralelos entre técnicos distintos ou em horários liberados por chamados concluídos/cancelados são permitidos.
+
+### Transições de status (HTTP 422)
+
+Fluxo permitido entre `Aberto`, `Em Andamento`, `Aguardando Cliente`, `Concluído` e `Cancelado`:
+
+- Chamados `Concluído` ou `Cancelado` só podem retornar para `Aberto` (reabertura).
+- Ao concluir um chamado, `resolvido_em` é preenchido automaticamente; ao reabrir, o campo é limpo.
+- Transições fora do fluxo retornam `422 Unprocessable Entity`.
+
+## Estrutura do repositório
 
 ```text
 helpdesk-agendamentos-api/
-├── app.py              # Servidor HTTP REST, OpenAPI 3.0, Swagger UI (/docs) e static server
-├── database.py         # Persistência SQLite, regras de SLA, transições e anti-conflito
-├── docs/               # Painel Web (também publicado no GitHub Pages)
+├── app.py              # Servidor HTTP REST, OpenAPI 3.0, Swagger UI (/docs) e arquivos estáticos
+├── database.py         # Persistência SQLite, regras de SLA, transições e validação anti-conflito
+├── docs/               # Painel web (servido localmente e publicado no GitHub Pages)
 │   ├── index.html
 │   ├── styles.css
-│   └── app.js          # Auto-detecção API Python ao vivo vs Modo Demo Local (localStorage)
+│   └── app.js          # Auto-detecção da API Python vs. fallback localStorage
 ├── tests/
-│   └── test_api.py     # Suíte unittest cobrindo CRUD, SLA, conflito 409, status e métricas
+│   └── test_api.py     # Suíte unittest (CRUD, SLA, conflito 409, status 422 e métricas)
 ├── .gitignore
 └── README.md
 ```
 
----
+## Execução local
 
-## Como Executar Localmente
-
-### 1. Subir o servidor REST + Painel Web
+### Iniciar o servidor
 
 ```bash
 python app.py
 ```
 
-Após iniciar, acesse:
+Endereços padrão:
 
-- **Painel Web:** http://127.0.0.1:8000/
-- **Swagger UI (Interativo):** http://127.0.0.1:8000/docs
-- **Contrato OpenAPI JSON:** http://127.0.0.1:8000/api/openapi.json
+- Painel web: `http://127.0.0.1:8000/`
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- OpenAPI JSON: `http://127.0.0.1:8000/api/openapi.json`
 
-> Opções de linha de comando disponíveis:
-> `python app.py --host 0.0.0.0 --port 8080 --db meus_chamados.db --no-seed`
+Opções de linha de comando:
 
-### 2. Executar os Testes Automatizados
+```bash
+python app.py --host 0.0.0.0 --port 8080 --db meus_chamados.db --no-seed
+```
+
+### Executar testes
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
----
-
-## Endpoints da API REST
+## Endpoints da API
 
 | Método | Rota | Descrição | Códigos HTTP |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Status da API, regras de SLA e transições permitidas | `200` |
-| `GET` | `/api/tickets` | Lista chamados (filtros: `status`, `prioridade`, `tecnico`, `categoria`, `q`, `somente_agendados`, `sla_status`) | `200` |
-| `POST` | `/api/tickets` | Cria chamado com cálculo automático de SLA e proteção anti-conflito | `201`, `400`, `409` |
-| `GET` | `/api/tickets/{id}` | Retorna os detalhes de um chamado específico | `200`, `404` |
-| `PUT` / `PATCH` | `/api/tickets/{id}` | Atualiza chamado (recalcula SLA e valida conflitos/status) | `200`, `400`, `404`, `409`, `422` |
-| `PATCH` | `/api/tickets/{id}/status` | Atualiza apenas o status validando a máquina de estados | `200`, `400`, `404`, `422` |
-| `DELETE` | `/api/tickets/{id}` | Remove um chamado da base SQLite | `200`, `404` |
-| `GET` | `/api/agendamentos` | Lista atendimentos agendados ordenados cronologicamente (`tecnico`, `data`, `incluir_encerrados`) | `200` |
+| `GET` | `/api/tickets` | Lista chamados (`status`, `prioridade`, `tecnico`, `categoria`, `q`, `somente_agendados`, `sla_status`) | `200` |
+| `POST` | `/api/tickets` | Cria chamado com SLA automático e validação de agenda | `201`, `400`, `409` |
+| `GET` | `/api/tickets/{id}` | Consulta um chamado por ID | `200`, `404` |
+| `PUT` / `PATCH` | `/api/tickets/{id}` | Atualiza chamado, recalcula SLA e revalida conflitos/status | `200`, `400`, `404`, `409`, `422` |
+| `PATCH` | `/api/tickets/{id}/status` | Atualiza somente o status validando o fluxo | `200`, `400`, `404`, `422` |
+| `DELETE` | `/api/tickets/{id}` | Remove um chamado do SQLite | `200`, `404` |
+| `GET` | `/api/agendamentos` | Lista atendimentos agendados por ordem cronológica (`tecnico`, `data`, `incluir_encerrados`) | `200` |
 | `GET` | `/api/metrics` | Retorna KPIs, taxa de cumprimento de SLA e carga por técnico | `200` |
 | `GET` | `/api/openapi.json` | Especificação OpenAPI 3.0.3 | `200` |
-| `GET` | `/docs` | Interface interativa Swagger UI | `200` |
+| `GET` | `/docs` | Interface Swagger UI | `200` |
 
----
+## Exemplos com curl
 
-## Exemplos com `curl`
-
-### Listar chamados ativos com prioridade Crítica
+### Listar chamados de prioridade Crítica
 
 ```bash
 curl "http://127.0.0.1:8000/api/tickets?prioridade=Cr%C3%ADtica"
 ```
 
-### Criar um chamado com agendamento técnico
+### Criar chamado com agendamento técnico
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/tickets \
@@ -126,7 +123,7 @@ curl -X POST http://127.0.0.1:8000/api/tickets \
   }'
 ```
 
-### Testar bloqueio anti-conflito (retorna `HTTP 409 Conflict`)
+### Validar bloqueio anti-conflito (HTTP 409)
 
 ```bash
 curl -i -X POST http://127.0.0.1:8000/api/tickets \
@@ -140,7 +137,7 @@ curl -i -X POST http://127.0.0.1:8000/api/tickets \
   }'
 ```
 
-Exemplo de resposta `409 Conflict`:
+Resposta `409 Conflict`:
 
 ```json
 {
@@ -165,7 +162,7 @@ curl -X PATCH http://127.0.0.1:8000/api/tickets/1/status \
   -d '{"status": "Concluído"}'
 ```
 
-### Consultar métricas e cumprimento de SLA
+### Consultar métricas de SLA
 
 ```bash
 curl http://127.0.0.1:8000/api/metrics
