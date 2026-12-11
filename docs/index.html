@@ -1,10 +1,20 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HelpDesk TI — HelpDesk &amp; Agendamentos</title>
   <meta name="description" content="Central de chamados de TI com cálculo automático de SLA, agenda técnica com bloqueio de conflitos e API REST em Python + SQLite." />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("helpdesk_theme_v2");
+        document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -25,6 +35,28 @@
         <div class="topbar-actions">
           <button id="btn-reset-demo" class="btn btn-ghost btn-sm hidden" type="button" title="Restaurar dados iniciais do ambiente local">
             Resetar demo
+          </button>
+          <button
+            id="btn-theme-toggle"
+            class="btn btn-secondary btn-sm btn-theme-toggle"
+            type="button"
+            aria-label="Alternar para tema claro"
+            title="Alternar para tema claro"
+          >
+            <svg class="theme-icon theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="4"></line>
+              <line x1="12" y1="20" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+              <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4" y2="12"></line>
+              <line x1="20" y1="12" x2="22" y2="12"></line>
+              <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+              <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+            </svg>
+            <svg class="theme-icon theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
           </button>
           <button id="btn-open-api" class="btn btn-secondary btn-sm" type="button">
             API / Swagger

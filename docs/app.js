@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "helpdesk_agendamentos_demo_v1";
+  const THEME_STORAGE_KEY = "helpdesk_theme_v2";
 
   const SLA_HOURS_BY_PRIORITY = {
     "Crítica": 2,
@@ -50,6 +51,44 @@
       somente_agendados: false,
     },
   };
+
+  /* -------------------- Tema (Dark / Light) -------------------- */
+
+  function getStoredTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === "light" ? "light" : "dark";
+    } catch (_err) {
+      return "dark";
+    }
+  }
+
+  function applyTheme(theme, persist) {
+    const normalized = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", normalized);
+
+    const toggleBtn = document.getElementById("btn-theme-toggle");
+    if (toggleBtn) {
+      const nextLabel =
+        normalized === "dark" ? "Alternar para tema claro" : "Alternar para tema escuro";
+      toggleBtn.setAttribute("aria-label", nextLabel);
+      toggleBtn.setAttribute("title", nextLabel);
+      toggleBtn.setAttribute("aria-pressed", String(normalized === "light"));
+    }
+
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, normalized);
+      } catch (_err) {
+        // Ignora indisponibilidade de localStorage
+      }
+    }
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    applyTheme(current === "dark" ? "light" : "dark", true);
+  }
 
   /* -------------------- Utilitários de Data e Texto -------------------- */
 
@@ -1183,6 +1222,10 @@
     });
 
     // Botões principais
+    const themeToggleBtn = document.getElementById("btn-theme-toggle");
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener("click", toggleTheme);
+    }
     document.getElementById("btn-new-ticket").addEventListener("click", () => openTicketModal(null, false));
     document.getElementById("btn-new-appointment").addEventListener("click", () => openTicketModal(null, true));
     document.getElementById("btn-open-api").addEventListener("click", openApiModal);
@@ -1305,6 +1348,7 @@
   }
 
   async function init() {
+    applyTheme(getStoredTheme(), false);
     bindEvents();
     state.mode = await detectApiMode();
     renderModeBadge();
